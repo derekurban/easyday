@@ -319,7 +319,20 @@ blending toward the next rank's.
   two make easy the default; no reason changes nothing.
 - **Check or fix details** opens the table of what was done (each set's reps, weight, time and rest), each line
   opening a drawer to correct it; the total time is the sum of the rows. Something hurt and Back to the workout are
-  there too.
+  there too. Every value in the drawer steps with − and + or, tapped, is typed (reps, a weight in the user's units,
+  a time as minutes and seconds; a bodyweight version is picked from a list). The total time at the top is typed
+  too: whatever ran last (the rest after the last set, cardio, stretching) takes the difference, which is how a
+  workout left running is cut back.
+
+**Past workouts.** Every finished workout can be opened again (Progress → Past workouts, the recent workouts under
+Muscles and history, or the workout's card on Done for today) and fixed the same way: when it started (all of it
+moves), when it ended or how long it took (whatever ran last takes the difference), the cardio logged, and every set
+through the same table and drawer. Finishing a workout keeps what it changed outside itself (its exercises' levels,
+the carried-over defaults and pauses, where spare minutes go: `AppState.lastFinish`), so a fix to the latest workout
+takes that back and finishes it again as it now reads, with the same answers on how it ended: next time follows the
+fix. A level changed by hand since is kept. An older workout is fixed as a record only; levels have moved on since,
+while what is read from history (ranks, strain, progress) follows the fix. A workout can be deleted: the latest takes
+back what it changed, an older one only leaves history. With auto-track on, the calendar event moves with fixed times.
 
 - **Strength rating.** Under each tile's line: the exercise's rank badge, its rating and how today moved it ("first
   rating" the first time, "new rank" with a small pop when it climbs a rank). See the strength rating below.

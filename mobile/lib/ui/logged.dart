@@ -14,12 +14,13 @@ import '../logic/ladder.dart';
 import '../logic/rating.dart';
 import '../logic/score.dart';
 import '../logic/selection.dart';
-import '../logic/workout.dart';
 import 'app.dart';
 import 'fresh.dart';
 import 'heart_chart.dart';
 import 'palette.dart';
 import 'edit_drawer.dart';
+import 'entry.dart';
+import 'history.dart';
 import 'motion.dart';
 import 'rank.dart';
 import 'theme.dart';
@@ -86,13 +87,21 @@ class _LoggedViewState extends State<LoggedView> {
               IconButton(tooltip: 'Back', onPressed: () => setState(() => _details = false), icon: const Icon(LucideIcons.arrowLeft)),
               const SizedBox(width: 4),
               Expanded(child: Text('Details', style: t.titleLarge)),
-              Text(mmss(checkSeconds(x, store.now).toDouble()), style: t.titleLarge?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
-              const SizedBox(width: 8),
+              // the whole time, typed: what ran last takes the difference (a workout left running)
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () async {
+                  final v = await enterDuration(context, title: 'The workout took', seconds: checkSeconds(x, store.now), hours: true);
+                  if (v != null) editSession(store, x, () => setWorkoutSeconds(x, v, store.now));
+                },
+                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), child: Text(hms(checkSeconds(x, store.now)),
+                    style: t.titleLarge?.merge(dotted).copyWith(fontFeatures: const [FontFeature.tabularFigures()]))),
+              ),
             ])),
             Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
             if (!w.finished) ...[_endCard(context, x, w), const SizedBox(height: 12)],
             if (heart != null) ...[HeartPanel(session: x, summary: heart), const SizedBox(height: 10)],
-            ..._did(context, x, w),
+            ...workoutTable(context, x, w),
             const SizedBox(height: 4),
             if (_open.contains('pain')) _pain(context, x) else _quietLinks(context, dotted),
           ])),
@@ -325,7 +334,7 @@ class _LoggedViewState extends State<LoggedView> {
                       const SizedBox(width: 4),
                       Text(label, style: labelStyle),
                     ])))),
-          AnimatedDefaultTextStyle(duration: dur, style: t.titleMedium!.copyWith(color: magic ? white : du.ink), child: Text(_title(x, r))),
+          AnimatedDefaultTextStyle(duration: dur, style: t.titleMedium!.copyWith(color: magic ? white : du.ink), child: Text(exerciseTitle(context.store.state, x, r.index))),
           AnimatedSwitcher(
             duration: dur,
             layoutBuilder: (c, p) => Stack(alignment: Alignment.topLeft, children: [...p, ?c]),
@@ -528,97 +537,6 @@ class _LoggedViewState extends State<LoggedView> {
         }),
       ]),
     ]));
-  }
-
-  // ---- the exercises, in three sections: to level up, first times, what you did ----
-
-  /// The details: what was done, in the workout's order, with no words around it. A timed part (warm-up, cardio,
-  /// stretching) is a line with its time; an exercise is a table, a line a set. A tap opens the edit drawer, on the set
-  /// when a set was tapped. The ones never started are one small line at the end.
-  List<Widget> _did(BuildContext context, Session x, WorkoutRead w) {
-    final t = Theme.of(context).textTheme;
-    final du = context.du;
-    final store = context.store;
-    final s = store.state;
-    final now = store.now;
-    final eq = s.location(x.locationId)?.equipment ?? const <String>[];
-    final notStarted = [for (final e in x.exercises) if (e.attempted.isEmpty) e.exercise.name];
-    String time(int? v) => v == null ? '' : mmss(v.toDouble());
-    String level(SessionExercise e, SetLog l) {
-      final ex = e.exercise;
-      return ex.loaded ? fmtLoad(s, ex, l.kg ?? e.loadKg ?? 0, equipment: eq) : rungLabel(s, ex, ensureState(s, ex), l.rung ?? e.rung, e.range, eq);
-    }
-    Widget cell(String text, {int flex = 1, TextAlign align = TextAlign.left, TextStyle? style}) =>
-        Expanded(flex: flex, child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: align, style: style ?? t.bodyMedium));
-    final quiet = t.bodyMedium?.copyWith(color: du.inkSecondary);
-    // each set's peak heart rate, when a watch was worn
-    final heart = heartSummary(x, now: now);
-
-    // a timed part: its name and how long it took
-    Widget timed(WorkoutItem it, String name, IconData icon) => Padding(padding: const EdgeInsets.only(bottom: 10), child: Panel(padding: EdgeInsets.zero, child: InkWell(
-      borderRadius: BorderRadius.circular(cardRadius),
-      onTap: () => showItemEdit(context, x, it, name),
-      child: Padding(padding: const EdgeInsets.fromLTRB(14, 14, 14, 14), child: Row(children: [
-        Icon(icon, size: 18, color: du.inkSecondary),
-        const SizedBox(width: 10),
-        Expanded(child: Text(name, style: t.titleMedium)),
-        Text(time(itemSecondsOf(x, it, now)), style: t.titleMedium?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
-        const SizedBox(width: 4),
-        Icon(LucideIcons.chevronRight, size: 16, color: du.inkTertiary),
-      ])),
-    )));
-
-    // an exercise: a line a set
-    Widget table(int i) {
-      final e = x.exercises[i];
-      final ex = e.exercise;
-      final r = w.exercises[i];
-      final sets = [for (var k = 0; k < e.sets.length; k++) if (e.sets[k].attempted) k];
-      final showLevel = ex.loaded || {for (final k in sets) e.sets[k].rung ?? e.rung}.length > 1;
-      return Padding(padding: const EdgeInsets.only(bottom: 10), child: Panel(padding: const EdgeInsets.fromLTRB(14, 10, 14, 8), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        InkWell(onTap: () => showExerciseEdit(context, x, i), borderRadius: BorderRadius.circular(10), child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(children: [
-          Expanded(child: Text(_title(x, r), style: t.titleMedium)),
-          Icon(LucideIcons.chevronRight, size: 16, color: du.inkTertiary),
-        ]))),
-        const SizedBox(height: 6),
-        Row(children: [
-          cell('Set', style: t.labelSmall),
-          cell(ex.repLabel == 'seconds' ? 'Secs' : 'Reps', align: TextAlign.right, style: t.labelSmall),
-          if (showLevel) cell(ex.loaded ? 'Weight' : 'Version', flex: 3, align: TextAlign.right, style: t.labelSmall),
-          cell('Took', flex: 2, align: TextAlign.right, style: t.labelSmall),
-          cell('Rest', flex: 2, align: TextAlign.right, style: t.labelSmall),
-          if (heart != null) cell('Peak', flex: 2, align: TextAlign.right, style: t.labelSmall),
-        ]),
-        for (final k in sets) InkWell(onTap: () => showExerciseEdit(context, x, i, focus: k), child: Padding(padding: const EdgeInsets.symmetric(vertical: 7), child: Row(children: [
-          cell('${k + 1}', style: quiet),
-          cell('${e.sets[k].reps}', align: TextAlign.right, style: t.titleMedium),
-          if (showLevel) cell(level(e, e.sets[k]), flex: 3, align: TextAlign.right),
-          cell(time(setSecondsOf(x, (ex: i, set: k))), flex: 2, align: TextAlign.right, style: quiet),
-          cell(time(restAfterOf(x, (ex: i, set: k))), flex: 2, align: TextAlign.right, style: quiet),
-          if (heart != null) cell('${setPeak(x, (ex: i, set: k), points: heart.points) ?? '–'}', flex: 2, align: TextAlign.right, style: quiet),
-        ]))),
-      ])));
-    }
-
-    return [
-      for (final it in workoutItems(x))
-        if (!it.lifting) ...[
-          if (x.itemStarts[it.key] != null && (itemSecondsOf(x, it, now) ?? 0) >= 30) timed(it, switch (it.kind) { ItemKind.warmup => 'Warm-up', ItemKind.cardio => 'Cardio', _ => 'Stretching' },
-              switch (it.kind) { ItemKind.warmup => LucideIcons.flame, ItemKind.cardio => LucideIcons.heartPulse, _ => LucideIcons.stretchHorizontal }),
-        ] else
-          for (final i in it.exercises) if (x.exercises[i].attempted.isNotEmpty) table(i),
-      if (notStarted.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 0), child: Text('Not started: ${notStarted.join(', ')}', style: t.bodySmall)),
-    ];
-  }
-
-  /// The exercise's name: a bodyweight one by the version done.
-  String _title(Session x, ExerciseRead r) {
-    final s = context.store.state;
-    final e = x.exercises[r.index];
-    final ex = e.exercise;
-    if (ex.ladder == null) return ex.name;
-    final rungs = {for (final l in e.attempted) l.rung ?? e.rung};
-    return rungs.length == 1 ? rungLabel(s, ex, ensureState(s, ex), rungs.first, e.range, s.location(x.locationId)?.equipment ?? const []) : e.rungLabel;
   }
 
   /// Something hurt: which exercise, then what that does, with a way back.

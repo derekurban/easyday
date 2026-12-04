@@ -17,6 +17,7 @@ import 'muscle_figure.dart';
 import 'catalog.dart';
 import 'exercise_card.dart';
 import 'fresh.dart';
+import 'history.dart';
 import 'motion.dart';
 import 'muscle_tags.dart';
 import 'rank.dart';
@@ -103,12 +104,21 @@ class ProgressScreen extends StatelessWidget {
           ...rows(climbing.take(4).toList(), climb: true),
         ])),
         const SizedBox(height: 24),
-        Panel(padding: EdgeInsets.zero, clip: true, child: Row1(
-          icon: LucideIcons.personStanding,
-          title: const Text('Muscles and history'),
-          subtitle: 'Strain, rhythm, levels and recent workouts',
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MusclesHistoryScreen())),
-        )),
+        Panel(padding: EdgeInsets.zero, clip: true, child: Column(children: [
+          Row1(
+            icon: LucideIcons.history,
+            title: const Text('Past workouts'),
+            subtitle: 'Look back on any workout, or fix one',
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WorkoutsScreen())),
+          ),
+          const Divider(height: 1),
+          Row1(
+            icon: LucideIcons.personStanding,
+            title: const Text('Muscles and history'),
+            subtitle: 'Strain, rhythm and levels',
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MusclesHistoryScreen())),
+          ),
+        ])),
       ]),
     );
   }
@@ -211,16 +221,21 @@ class MusclesHistoryScreen extends StatelessWidget {
           ],
         ])),
         const SizedBox(height: 24),
-        const SectionHeader('Recent workouts', icon: LucideIcons.history),
+        SectionHeader('Recent workouts', icon: LucideIcons.history, trailing: recent.isEmpty ? null : TextButton(
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WorkoutsScreen())),
+          style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: du.inkSecondary),
+          child: const Text('See all'),
+        )),
         Panel(padding: EdgeInsets.zero, clip: true, child: Column(children: [
           if (recent.isEmpty) const Row1(icon: LucideIcons.calendarDays, title: Text('No workouts yet')),
           for (var i = 0; i < recent.length; i++) ...[
             if (i > 0) const Divider(height: 1),
             Row1(
-              icon: recent[i].type == 'lift' ? LucideIcons.dumbbell : moveIcon(recent[i].kind),
+              icon: workoutIcon(recent[i]),
               title: Text(recent[i].name, overflow: TextOverflow.ellipsis),
-              subtitle: '${_date(recent[i].endedAt)} · ${energyLabel[recent[i].energy]!.toLowerCase()} · ${recent[i].timeMinutes} min${recent[i].circuit ? ' · circuit' : ''}${recent[i].note.isEmpty ? '' : '\n${recent[i].note}'}',
+              subtitle: '${workoutLine(context, recent[i], now)}${recent[i].note.isEmpty ? '' : '\n${recent[i].note}'}',
               dense: true,
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PastWorkoutScreen(recent[i]))),
             ),
           ],
         ])),
