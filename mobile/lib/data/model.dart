@@ -694,6 +694,8 @@ class AppState {
   bool dev = false;
   int seq = 0;                   // id counter
   bool seenHow = false;          // the "how it works" page was shown
+  /// What finishing the latest workout changed outside it, so fixing that workout later counts again (after.dart).
+  Map<String, dynamic>? lastFinish;
 
   String nextId(String prefix) => '$prefix${++seq}';
 
@@ -701,6 +703,7 @@ class AppState {
         'version': version, 'profile': profile?.toJson(), 'goal': goal?.toJson(), 'locations': locations.map((l) => l.toJson()).toList(), 'lastLocationId': lastLocationId,
         'units': units, 'settings': settings.toJson(), 'plan': plan?.toJson(), 'ex': ex.map((k, v) => MapEntry(k, v.toJson())), 'person': person.toJson(),
         'sessions': sessions.map((s) => s.toJson()).toList(), 'active': active?.toJson(), 'clockOffsetDays': clockOffsetDays, 'dev': dev, 'seq': seq, 'seenHow': seenHow,
+        if (lastFinish != null) 'lastFinish': lastFinish,
       };
   static AppState fromJson(Map<String, dynamic> j) {
     final s = AppState()
@@ -719,7 +722,8 @@ class AppState {
       ..clockOffsetDays = j['clockOffsetDays'] ?? 0
       ..dev = j['dev'] ?? false
       ..seq = j['seq'] ?? 0
-      ..seenHow = j['seenHow'] ?? false;
+      ..seenHow = j['seenHow'] ?? false
+      ..lastFinish = (j['lastFinish'] as Map?)?.cast<String, dynamic>();
     // older builds kept the goal id on the profile
     if (s.goal == null && j['profile']?['goal'] != null) s.goal = GoalConfig.fromTemplate(goals[j['profile']['goal']] ?? goals.values.first);
     // older builds named workouts "Day A"

@@ -31,6 +31,7 @@ import 'app.dart';
 import 'exercise_card.dart';
 import 'exercise_muscles.dart';
 import 'fresh.dart';
+import 'history.dart';
 import 'motion.dart';
 import 'muscle_figure.dart';
 import 'muscle_picker.dart';
@@ -753,19 +754,24 @@ class _TodayScreenState extends State<TodayScreen> {
         const SizedBox(height: 8),
         Reveal(delay: const Duration(milliseconds: 180), child: Text(last.note, style: t.bodyLarge?.copyWith(color: du.inkSecondary), textAlign: TextAlign.center)),
         const SizedBox(height: 24),
-        Reveal(delay: const Duration(milliseconds: 260), child: Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Reveal(delay: const Duration(milliseconds: 260), child: Panel(padding: EdgeInsets.zero, clip: true, child: InkWell(
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PastWorkoutScreen(last))),
+            child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Icon(last.type == 'lift' ? LucideIcons.dumbbell : moveIcon(last.kind), size: 18, color: du.inkSecondary),
             const SizedBox(width: 10),
             Expanded(child: Text(last.name, style: t.titleMedium)),
+            const SizedBox(width: 8),
+            Icon(LucideIcons.chevronRight, size: 18, color: du.inkTertiary),
           ]),
           const SizedBox(height: 8),
           Facts([
             if (last.type == 'lift') Fact('$sets sets', icon: LucideIcons.repeat),
             if (mins != null && mins >= 1 && mins <= 240) Fact('$mins min', icon: LucideIcons.timer),
             Fact(energyLabel[last.energy]!.toLowerCase(), icon: energyIcon(last.energy)),
+            const Fact('see or fix', icon: LucideIcons.pencil),
           ]),
-        ]))),
+        ]))))),
         const SizedBox(height: 16),
         const QuietLine('Your next workout is ready tomorrow, built from where your body is then.', icon: LucideIcons.sunrise),
         const SizedBox(height: 24),
