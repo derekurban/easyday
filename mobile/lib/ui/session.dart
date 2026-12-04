@@ -10,11 +10,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../data/library.dart';
 import '../data/model.dart';
 import '../data/store.dart';
-import '../integrations.dart';
 import '../logic/after.dart';
 import '../logic/builder.dart';
 import '../logic/calibrate.dart';
-import '../logic/calendar.dart';
 import '../logic/heart.dart';
 import '../logic/ladder.dart';
 import '../logic/score.dart';
@@ -22,6 +20,7 @@ import '../logic/workout.dart';
 import '../watch.dart';
 import 'app.dart';
 import 'fresh.dart';
+import 'history.dart';
 import 'logged.dart';
 import 'motion.dart';
 import 'stage_art.dart';
@@ -1077,15 +1076,7 @@ class _SessionScreenState extends State<SessionScreen> {
     _autoTrack(store, session);
   }
 
-  /// With auto-track on, a workout that started is written to the calendar from start to end. Never one that did not.
-  Future<void> _autoTrack(Store store, Session session) async {
-    final s = store.state;
-    final st = s.settings;
-    if (!st.calendar || !st.autoTrack || session.startedAt == null || session.endedAt == null) return;
-    final text = workoutEventText(s, session, (e) => e.rungLabel);
-    final id = await CalendarBridge.writeEvent(calendarId: st.calendarId, eventId: session.calendarEventId, begin: session.startedAt!.subtract(Duration(seconds: session.pausedSeconds)), end: session.endedAt!, title: text.title, description: text.description);
-    if (id != null) store.update((_) => session.calendarEventId = id);
-  }
+  Future<void> _autoTrack(Store store, Session session) => trackWorkout(store, session);
 
   /// Logged: the one line, the time it took against the plan, and where it went: lifting and rest.
   Widget _done(BuildContext context, String line) {

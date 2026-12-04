@@ -458,6 +458,61 @@ int checkSeconds(Session x, DateTime now) {
   return total;
 }
 
+/// When the workout really began, on the clock: its start before the pauses moved it on.
+DateTime? realStartOf(Session x) => x.startedAt?.subtract(Duration(seconds: x.pausedSeconds));
+
+/// The workout's time as the check adds it up; a day without parts (cardio, stretching, older workouts) from start to end.
+int workoutSecondsOf(Session x, DateTime now) {
+  if (x.type == 'lift' && x.itemStarts.isNotEmpty) return checkSeconds(x, now);
+  return x.startedAt == null ? 0 : (x.endedAt ?? now).difference(x.startedAt!).inSeconds;
+}
+
+/// The last thing that happened before the end: a set, an item starting, or the start.
+DateTime? _lastMoment(Session x) {
+  DateTime? best = x.startedAt;
+  void see(DateTime? m) { if (m != null && (best == null || m.isAfter(best!))) best = m; }
+  x.itemStarts.values.forEach(see);
+  for (final e in x.exercises) { for (final s in e.sets) { see(s.start); see(s.at); } }
+  return best;
+}
+
+/// Say the workout ended at [t]: whatever ran last (the rest after the last set, cardio, stretching) ends there. Never
+/// before the last thing that happened.
+void setEndedAt(Session x, DateTime t) {
+  if (x.endedAt == null) return;
+  final floor = _lastMoment(x);
+  x.endedAt = floor != null && t.isBefore(floor) ? floor : t;
+}
+
+/// Say the whole workout took this long: the end moves, so whatever ran last takes the difference.
+void setWorkoutSeconds(Session x, int seconds, DateTime now) {
+  if (x.endedAt == null) return;
+  setEndedAt(x, x.endedAt!.add(Duration(seconds: max(0, seconds) - workoutSecondsOf(x, now))));
+}
+
+/// Say the workout began at [t] on the clock: all of it moves, so nothing in it takes longer or shorter. The watch's
+/// heart rate moves with it.
+void moveWorkoutStart(Session x, DateTime t) {
+  final from = realStartOf(x);
+  if (from == null) return;
+  final d = t.difference(from);
+  if (d == Duration.zero) return;
+  DateTime mv(DateTime v) => v.add(d);
+  x.startedAt = mv(x.startedAt!);
+  if (x.endedAt != null) x.endedAt = mv(x.endedAt!);
+  if (x.pausedAt != null) x.pausedAt = mv(x.pausedAt!);
+  x.itemStarts.updateAll((_, v) => mv(v));
+  for (final e in x.exercises) {
+    for (final s in e.sets) {
+      if (s.start != null) s.start = mv(s.start!);
+      if (s.at != null) s.at = mv(s.at!);
+    }
+  }
+  x.pauses = [for (final p in x.pauses) (at: mv(p.at), ms: p.ms)];
+  final h = x.heart;
+  if (h != null) h.t = [for (final v in h.t) mv(v)];
+}
+
 // ---- the finish: what went well today, against last time ----
 
 enum WinKind { levelUp, heavier, moreReps, firstTime }

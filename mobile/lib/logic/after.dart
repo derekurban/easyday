@@ -1,5 +1,6 @@
 // What happens after a workout, in order: person state and decay, the progression per exercise against its working
 // level, the timing model, the budgets and defaults for next time, then one line to the human. Section 8 of APPLICATION.md.
+import 'dart:convert';
 import 'dart:math';
 
 import '../data/index.dart';
@@ -50,6 +51,7 @@ void undoSet(Session session, int exIdx) {
 
 /// Finish: write history, judge each exercise, update timing, budgets, defaults, and the note.
 void finishSession(AppState s, Session session, Finish f, DateTime now) {
+  final before = _beforeFinish(s, session);
   session.endedAt = now;
   session.feel = f.feel;
   final end = f.endRead ?? switch (f.stopReason) { null => EndRead.normal, StopReason.time => EndRead.time, StopReason.none => EndRead.none, _ => EndRead.energy };
@@ -81,6 +83,98 @@ void finishSession(AppState s, Session session, Finish f, DateTime now) {
   s.sessions.add(session);
   s.active = null;
   s.lastLocationId = session.locationId ?? s.lastLocationId;
+  s.lastFinish = {...before, 'after': _json({for (final id in (before['ex'] as Map).keys) id: s.ex[id]?.toJson()})};
+}
+
+// ---- fixing a finished workout ----
+
+dynamic _json(Object? v) => jsonDecode(jsonEncode(v));
+
+/// What finishing [x] is about to change outside it: the levels of its exercises, what the plan carries over, where
+/// spare minutes go, and the last place. Kept for the latest workout, so a fix to it can count again.
+Map<String, dynamic> _beforeFinish(AppState s, Session x) => {
+      'id': x.id,
+      'ex': _json({for (final e in x.exercises) e.exId: s.ex[e.exId]?.toJson()}),
+      'plan': _json(s.plan?.toJson()),
+      'spare': s.goal?.spare.name,
+      'lastLocationId': s.lastLocationId,
+    };
+
+/// Whether [x] is the latest workout and what finishing it changed was kept, so a fix to it counts again: levels for
+/// next time follow the fixed workout. Older workouts are fixed as a record; the levels have moved on since.
+bool recountable(AppState s, Session x) =>
+    s.sessions.isNotEmpty && identical(s.sessions.last, x) && x.endedAt != null && s.lastFinish?['id'] == x.id;
+
+/// Take back what finishing the latest workout changed, and take it out of history. An exercise whose level was changed
+/// by hand since is left as the hand left it: returned, to be put back after anything that would judge it again.
+Map<String, ExerciseState?> _undoFinish(AppState s, Session x) {
+  final f = s.lastFinish!;
+  final before = (f['ex'] as Map).cast<String, dynamic>();
+  final after = (f['after'] as Map? ?? const {}).cast<String, dynamic>();
+  final kept = <String, ExerciseState?>{};
+  for (final id in {for (final e in x.exercises) e.exId}) {
+    final now = s.ex[id];
+    if (!before.containsKey(id) || jsonEncode(now?.toJson()) != jsonEncode(after[id])) {
+      kept[id] = now;
+      continue;
+    }
+    final b = before[id];
+    if (b == null) {
+      s.ex.remove(id);
+    } else {
+      s.ex[id] = ExerciseState.fromJson((b as Map).cast<String, dynamic>());
+    }
+  }
+  final plan = f['plan'];
+  if (plan != null && s.plan != null) {
+    final p = Plan.fromJson((plan as Map).cast<String, dynamic>());
+    s.plan!
+      ..paused = p.paused
+      ..energyDefault = p.energyDefault
+      ..timeDefault = p.timeDefault
+      ..asked = p.asked
+      ..moreSuggested = p.moreSuggested;
+  }
+  final spare = Spare.values.where((v) => v.name == f['spare']).firstOrNull;
+  if (spare != null && s.goal != null) s.goal!.spare = spare;
+  s.lastLocationId = f['lastLocationId'] as String? ?? s.lastLocationId;
+  s.sessions.removeLast();
+  s.lastFinish = null;
+  return kept;
+}
+
+void _putBack(AppState s, Map<String, ExerciseState?> kept) {
+  for (final k in kept.entries) {
+    if (k.value == null) {
+      s.ex.remove(k.key);
+    } else {
+      s.ex[k.key] = k.value!;
+    }
+  }
+}
+
+/// Count the latest workout again after a fix: what finishing it changed is taken back, then it finishes again as it
+/// reads now, with the same answers on how it ended. False, with nothing changed, when it cannot ([recountable]).
+bool recountLast(AppState s) {
+  final x = s.sessions.lastOrNull;
+  if (x == null || !recountable(s, x)) return false;
+  final active = s.active; // a workout under way since stays under way
+  final kept = _undoFinish(s, x);
+  finishSession(s, x, Finish(feel: x.feel, endRead: endReadOf(x.endRead), stopReason: x.stopReason, painAt: x.painAt, stopAt: x.stopAt, effort: x.effort), x.endedAt!);
+  s.active = active;
+  _putBack(s, kept);
+  return true;
+}
+
+/// Take a workout out of history. The latest, when what finishing it changed was kept, takes that back too, as if it
+/// was never logged; an older one only leaves the record, and what is read from history (ranks, strain) follows.
+void deleteSession(AppState s, Session x) {
+  if (recountable(s, x)) {
+    _putBack(s, _undoFinish(s, x));
+    return;
+  }
+  s.sessions.remove(x);
+  if (s.lastFinish?['id'] == x.id) s.lastFinish = null;
 }
 
 /// The muscles the user asked for by hand: remembered, and after three asks in two weeks one line suggests more

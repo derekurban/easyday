@@ -53,12 +53,16 @@ goes.
 - **The exercise sheet.** The exercise, its facts, a line on why it is here. Up, Down and Skip. The muscles, as
   on the card. The level as the progression, tap a level for today, a link to make it yours. Swap for: the alternatives in recommended order.
   Then the how-to at that level.
-- **Done for today.** The check, the one line, the workout as a row of facts, one quiet line, and two ways on.
+- **Done for today.** The check, the one line, the workout as a row of facts (a tap opens it to see or fix), one
+  quiet line, and two ways on.
 - **Progress.** The overall rank and number, what it has moved since the line began, the line over time and the bar
   to the next rank (or unranked, and how many to calibrate). Your best lifts: the three strongest, rank and number,
-  the share of people each beats. Climbing fastest, last 30 days. One row to Muscles and history: workouts per month,
-  days active and workouts all time as facts; muscle strain, the figure and a strip per muscle; rhythm; levels, last
-  30 days; recent workouts.
+  the share of people each beats. Climbing fastest, last 30 days. A row to Past workouts and one to Muscles and
+  history: workouts per month, days active and workouts all time as facts; muscle strain, the figure and a strip per
+  muscle; rhythm; levels, last 30 days; recent workouts, each opening.
+- **Past workouts.** Every workout by month, newest first, a line each (day, start, minutes, sets). One workout: the
+  date as the title, its name, facts and the one line; Time (started, ended, took, each typed on a tap); one quiet line
+  on what a fix does; What you did, the check's table. Delete in the bar, behind a question.
 - **Exercises.** Search, filters, the index. One line per exercise: the name, its level when practised, the
   difficulty word at the right.
 - **Exercise card.** Title: the name. Fact row: the muscles it works and the difficulty. The stage picture.
